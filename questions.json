@@ -1,0 +1,87 @@
+[
+  {
+    "id": 1,
+    "round": "Sports & Leisure",
+    "question": "Which Scottish football club is nicknamed 'The Jambos'?",
+    "options": ["A) Hibernian", "B) Hearts", "C) Aberdeen", "D) Dundee United"],
+    "answer": "B) Hearts"
+  },
+  {
+    "id": 2,
+    "round": "Local Knowledge",
+    "question": "OPEN BUZZER: How many arches does Berwick's Royal Border Bridge have?",
+    "options": [],
+    "answer": "28 arches"
+  },
+  {
+    "id": 3,
+    "round": "Science & Tech",
+    "question": "GUESS THE TEACHER: Staff Mystery #1",
+    "options": [],
+    "clues": [
+      "Clue 1: Has a habit of rescuing lost tech, broken gadgets, or half-finished prototypes.",
+      "Clue 2: Regularly crosses the England–Scotland border for work or weekend football.",
+      "Clue 3: Appreciates a solid dad joke—and won't hesitate to give you one."
+    ],
+    "answer": "Insert teacher's name"
+  },
+  {
+    "id": 10,
+    "round": "Arts & Literature",
+    "question": "Which surrealist artist painted this masterpiece?",
+    "image": "/static/images/persistence_of_memory.jpg",
+    "options": ["A) Pablo Picasso", "B) Salvador Dalí", "C) Claude Monet", "D) Vincent van Gogh"],
+    "answer": "B"
+  },
+  {
+    "id": 61,
+    "round": "Backward Christmas Music",
+    "question": "Name this classic Christmas hit played backwards!",
+    "audio": "/static/audio/backward_all_i_want_for_christmas.mp3",
+    "options": ["A) Last Christmas", "B) All I Want for Christmas Is You", "C) Fairytale of New York", "D) Merry Xmas Everybody"],
+    "answer": "B"
+  },
+{
+    "id": 35,
+    "question": "OPEN BUZZER: Which river flows under both the Royal Border Bridge and the Tweed New Bridge in Berwick?",
+    "options": [],
+    "answer": "River Tweed"
+  },
+  {
+    "id": 36,
+    "question": "OPEN BUZZER: In football, which Scottish club is nicknamed 'The Jambos'?",
+    "options": [],
+    "answer": "Heart of Midlothian (Hearts)"
+  },
+  {
+    "id": 37,
+    "question": "PICTURE ROUND: Name this famous Northumberland landmark.",
+    "options": [],
+    "image": "/static/images/bamburgh.jpg",
+    "answer": "Bamburgh Castle"
+  },
+  {
+    "id": 38,
+    "question": "AUDIO ROUND: Name this festive song.",
+    "options": [],
+    "audio": "/static/audio/mystery_track.mp3",
+    "answer": "Fairytale of New York (or your track)"
+  },
+  {
+    "id": 39,
+    "question": "CLOSEST WINS: How many arches does the Royal Border Bridge have?",
+    "options": [],
+    "answer": "28 arches"
+  },
+  {
+    "id": 40,
+    "question": "GUESS THE TEACHER: Staff Mystery #1",
+    "options": [],
+    "clues": [
+      "Clue 1: Has a habit of rescuing lost tech, broken gadgets, or half-finished prototypes.",
+      "Clue 2: Regularly crosses the England–Scotland border for work or weekend football.",
+      "Clue 3: Appreciates a solid dad joke—and won't hesitate to give you one."
+    ],
+    "answer": "Insert teacher's name"
+  }
+]
