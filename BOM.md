@@ -11,7 +11,7 @@ Hardware and network components required to run the Raspberry Pi quiz server (`1
 | **Raspberry Pi** (with microSD card & PSU) | 1 | Runs `server.py` (FastAPI, WebSocket, UDP on port `5005`) and serves `/static` assets | Configured on static IP `192.168.10.10` (managed via `systemd`) |
 | **PoE Network Switch** (e.g., 5-port or 8-port 802.3af/at) | 1 | Connects the Pi and 3 buzzer units on the `192.168.10.x` LAN and supplies PoE power down each buzzer cable | Unmanaged PoE switch works out of the box with static IPs |
 | **Cat5e / Cat6 Ethernet Patch Cables** | 4 | Links Pi (`1`) and the 3 PoE buzzer stations (`3`) to the PoE switch | Length chosen to suit room layout and table spacing |
-| **Quizmaster Control Display** | 1 | Displays `/` control panel (scores, round switcher, clues, automatic answers, controls) | Touch/stylus display recommended |
+| **Quizmaster Control Display** | 1 | Displays `/` control panel (scores, round switcher, clues, automatic answers, controls) | Touch display recommended |
 | **Contestant / Audience Display** | 1 | Displays `/contestant` view (questions, round intros, animated 1st/2nd/3rd leaderboard) | Connected to the Pi's secondary display output |
 | **Speaker / Sound System** | 1 | Plays per-team buzzer MP3 clips (`jerningham.mp3`, `stobo.mp3`, `home.mp3`) and question audio | Connected to the contestant display or Pi audio output |
 
