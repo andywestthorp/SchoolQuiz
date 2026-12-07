@@ -45,6 +45,16 @@ used_teams = set()
 scores = {1: 0, 2: 0, 3: 0}  # Team 1: Jerningham, Team 2: Stobo, Team 3: Home
 show_scores = False
 show_round_intro = False
+show_vu = False
+vu_state = {
+    "status": "Ready for the Christmas Sing & Clap Challenge!",
+    "active_house": None,
+    "seconds_left": None,
+    "duration": 5,
+    "live_pct": 0,
+    "session_peak": 0,
+    "house_peaks": {1: 0, 2: 0, 3: 0},
+}
 clients = set()
 
 
@@ -122,6 +132,8 @@ def get_state():
         "scores": scores,
         "show_scores": show_scores,
         "show_round_intro": show_round_intro,
+        "show_vu": show_vu,
+        "vu": vu_state,
         "round": current_round,
         "round_number": round_number,
         "total_rounds": len(ordered_rounds),
@@ -137,7 +149,7 @@ def get_state():
 
 
 async def jump_to_question_index(target_index: int):
-    global current_question_index, current_clue_index, locked_out, winner, used_teams, show_round_intro
+    global current_question_index, current_clue_index, locked_out, winner, used_teams, show_round_intro, show_vu
     if not questions:
         return
     current_question_index = max(0, min(len(questions) - 1, target_index))
@@ -145,6 +157,7 @@ async def jump_to_question_index(target_index: int):
     locked_out = False
     winner = None
     show_round_intro = False
+    show_vu = False
     used_teams.clear()
     set_all_leds("LED:1")
     await broadcast_state()
@@ -171,6 +184,143 @@ CONTESTANT_PAGE = """
             margin-bottom: 16px;
             letter-spacing: 1px;
         }
+
+        /* Embedded Christmas VU View on Contestant Display */
+        #contestant-vu-view {
+            display: none;
+            width: 94%;
+            max-width: 1220px;
+            margin: 20px auto;
+            background: radial-gradient(circle at top, #1d402f 0%, #0b1712 68%, #060c09 100%);
+            border: 5px solid #c62828;
+            border-radius: 26px;
+            padding: 28px 34px 32px;
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.85);
+        }
+        .vu-c-title {
+            font-size: 3rem;
+            font-weight: bold;
+            color: #ffe066;
+            margin: 0 0 14px;
+            text-shadow: 0 0 24px rgba(255, 224, 102, 0.35);
+        }
+        .vu-c-banner {
+            font-size: 2.1rem;
+            font-weight: bold;
+            padding: 12px 20px;
+            border-radius: 14px;
+            background: #172820;
+            border: 2px solid #3c6b53;
+            margin-bottom: 20px;
+            color: #ffe066;
+        }
+        .vu-c-dial-section {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 28px;
+            margin: 8px auto 22px;
+        }
+        .vu-c-dial-box {
+            width: 660px;
+            max-width: 100%;
+            background: linear-gradient(180deg, #fffdf5 0%, #f5ebd0 100%);
+            border: 6px solid #8b6914;
+            border-radius: 22px;
+            padding: 14px 16px 10px;
+            box-shadow: inset 0 0 28px rgba(139, 105, 20, 0.25), 0 10px 28px rgba(0, 0, 0, 0.6);
+        }
+        svg.vu-svg {
+            width: 100%;
+            height: auto;
+            display: block;
+            overflow: visible;
+        }
+        .scale-label {
+            font-family: Arial, sans-serif;
+            font-size: 14.5px;
+            font-weight: bold;
+            fill: #1b2620;
+        }
+        .scale-label.festive-mid { fill: #2e7d32; }
+        .scale-label.festive-high { fill: #d84315; }
+        .scale-label.festive-max { fill: #b71c1c; font-size: 13.5px; }
+        .vu-title-text {
+            font-family: Arial, sans-serif;
+            font-size: 20px;
+            font-weight: bold;
+            letter-spacing: 3px;
+            fill: #8b1e1e;
+        }
+        #qvu-needle, #qvu-peak-marker {
+            transform-origin: 320px 285px;
+            transform: rotate(-78deg);
+            transition: transform 0.12s ease-out;
+        }
+        .vu-c-readout {
+            background: #14221b;
+            border: 3px solid #355445;
+            border-radius: 18px;
+            padding: 20px 26px;
+            text-align: left;
+            min-width: 270px;
+        }
+        .vu-c-label {
+            font-size: 1.2rem;
+            color: #a9cbb9;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .vu-c-big-num {
+            font-size: 3.6rem;
+            font-weight: bold;
+            color: #7ef9a5;
+            margin: 4px 0 12px;
+        }
+        .vu-c-row {
+            font-size: 1.65rem;
+            margin: 8px 0;
+            color: #fff;
+        }
+        .vu-c-zone {
+            display: inline-block;
+            margin-top: 8px;
+            padding: 7px 16px;
+            border-radius: 999px;
+            background: #22382d;
+            border: 2px solid #ffe066;
+            color: #ffe066;
+            font-size: 1.3rem;
+            font-weight: bold;
+        }
+        .vu-c-houses {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 18px;
+            margin-top: 10px;
+        }
+        .vu-c-card {
+            background: #17241e;
+            border: 4px solid #3c5549;
+            border-radius: 16px;
+            padding: 18px;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .vu-c-card.leader {
+            border-color: #ffd700;
+            box-shadow: 0 0 28px rgba(255, 215, 0, 0.4);
+            transform: translateY(-4px);
+        }
+        .vu-c-card.singing-now {
+            border-color: #ff5252;
+            box-shadow: 0 0 28px rgba(255, 82, 82, 0.45);
+        }
+        .vu-c-hname { font-size: 1.9rem; font-weight: bold; margin-bottom: 6px; }
+        .vh-1 .vu-c-hname { color: #ff5555; }
+        .vh-2 .vu-c-hname { color: #ffbb33; }
+        .vh-3 .vu-c-hname { color: #00e676; }
+        .vu-c-hpeak { font-size: 2.8rem; font-weight: bold; color: #ffe066; }
 
         /* Dedicated Round Introduction View */
         #round-intro-view {
@@ -359,6 +509,68 @@ CONTESTANT_PAGE = """
     <h1>CHRISTMAS HOUSE QUIZ</h1>
     <div id="round-banner">ROUND 1: GENERAL KNOWLEDGE</div>
 
+    <!-- Embedded Christmas VU Meter View -->
+    <div id="contestant-vu-view">
+        <div class="vu-c-title">CHRISTMAS SING &amp; CLAP CHALLENGE</div>
+        <div class="vu-c-banner" id="qvu-banner">Waiting for challenge...</div>
+        <div class="vu-c-dial-section">
+            <div class="vu-c-dial-box">
+                <svg class="vu-svg" viewBox="0 0 640 340" aria-label="Contestant Christmas VU Meter">
+                    <path d="M 129.1 244.5 A 195 195 0 0 1 197.4 133.4" fill="none" stroke="#607d8b" stroke-width="22" />
+                    <path d="M 197.4 133.4 A 195 195 0 0 1 320.0 90.0" fill="none" stroke="#2e7d32" stroke-width="22" />
+                    <path d="M 320.0 90.0 A 195 195 0 0 1 442.6 133.4" fill="none" stroke="#fbc02d" stroke-width="22" />
+                    <path d="M 442.6 133.4 A 195 195 0 0 1 510.9 244.5" fill="none" stroke="#d32f2f" stroke-width="22" />
+
+                    <text x="112" y="226" text-anchor="end" class="scale-label">Bah Humbug</text>
+                    <text x="178" y="114" text-anchor="end" class="scale-label festive-mid">Jingle Bells</text>
+                    <text x="320" y="62" text-anchor="middle" class="scale-label festive-mid">Fa La La</text>
+                    <text x="462" y="114" text-anchor="start" class="scale-label festive-high">Yo Ho Ho</text>
+                    <text x="512" y="226" text-anchor="start" class="scale-label festive-max">Sleigh Bell Overload!</text>
+
+                    <line x1="151.7" y1="249.8" x2="149.2" y2="250.3" stroke="#333" stroke-width="2.5" />
+                    <line x1="211.7" y1="152.3" x2="209.7" y2="150.7" stroke="#333" stroke-width="2.5" />
+                    <line x1="320.0" y1="113.0" x2="320.0" y2="110.5" stroke="#333" stroke-width="3" />
+                    <line x1="428.3" y1="152.3" x2="430.3" y2="150.7" stroke="#333" stroke-width="2.5" />
+                    <line x1="488.3" y1="249.8" x2="490.8" y2="250.3" stroke="#333" stroke-width="2.5" />
+
+                    <text x="320" y="195" text-anchor="middle" class="vu-title-text">CHRISTMAS VU</text>
+
+                    <g id="qvu-peak-marker">
+                        <line x1="320" y1="285" x2="320" y2="108" stroke="#1565c0" stroke-width="2.5" stroke-dasharray="6,4" opacity="0.7" />
+                        <polygon points="320,96 313,110 327,110" fill="#1565c0" />
+                    </g>
+                    <g id="qvu-needle">
+                        <line x1="320" y1="295" x2="320" y2="100" stroke="#111" stroke-width="5" stroke-linecap="round" />
+                        <line x1="320" y1="295" x2="320" y2="100" stroke="#c62828" stroke-width="2" stroke-linecap="round" />
+                    </g>
+                    <circle cx="320" cy="285" r="18" fill="#2b2b2b" stroke="#8b6914" stroke-width="4" />
+                    <circle cx="320" cy="285" r="6" fill="#ffd54f" />
+                </svg>
+            </div>
+            <div class="vu-c-readout">
+                <div class="vu-c-label">Live Volume</div>
+                <div class="vu-c-big-num" id="qvu-live">0%</div>
+                <div class="vu-c-row">Peak: <strong id="qvu-peak">0%</strong></div>
+                <div class="vu-c-row">Timer: <strong id="qvu-timer">--</strong></div>
+                <div class="vu-c-zone" id="qvu-zone">Bah Humbug</div>
+            </div>
+        </div>
+        <div class="vu-c-houses">
+            <div class="vu-c-card vh-1" id="qvu-card-1">
+                <div class="vu-c-hname">Jerningham</div>
+                <div class="vu-c-hpeak" id="qvu-hpeak-1">0%</div>
+            </div>
+            <div class="vu-c-card vh-2" id="qvu-card-2">
+                <div class="vu-c-hname">Stobo</div>
+                <div class="vu-c-hpeak" id="qvu-hpeak-2">0%</div>
+            </div>
+            <div class="vu-c-card vh-3" id="qvu-card-3">
+                <div class="vu-c-hname">Home</div>
+                <div class="vu-c-hpeak" id="qvu-hpeak-3">0%</div>
+            </div>
+        </div>
+    </div>
+
     <!-- Dedicated Round Intro View -->
     <div id="round-intro-view">
         <div id="intro-round-label">NEXT ROUND</div>
@@ -394,6 +606,14 @@ CONTESTANT_PAGE = """
     <script>
         const ws = new WebSocket("ws://" + location.host + "/ws");
         const roundBanner = document.getElementById("round-banner");
+        const contestantVuView = document.getElementById("contestant-vu-view");
+        const qvuBanner = document.getElementById("qvu-banner");
+        const qvuNeedle = document.getElementById("qvu-needle");
+        const qvuPeakMarker = document.getElementById("qvu-peak-marker");
+        const qvuLive = document.getElementById("qvu-live");
+        const qvuPeak = document.getElementById("qvu-peak");
+        const qvuTimer = document.getElementById("qvu-timer");
+        const qvuZone = document.getElementById("qvu-zone");
         const roundIntroView = document.getElementById("round-intro-view");
         const introRoundLabel = document.getElementById("intro-round-label");
         const introRoundTitle = document.getElementById("intro-round-title");
@@ -426,6 +646,48 @@ CONTESTANT_PAGE = """
 
         let lastWinner = null;
         let wasShowingScores = false;
+
+        function pctToAngle(pct) {
+            const clamped = Math.max(0, Math.min(100, pct));
+            return -78 + (clamped / 100) * 156;
+        }
+
+        function pctToZone(pct) {
+            if (pct < 20) return "Bah Humbug";
+            if (pct < 45) return "Jingle Bells";
+            if (pct < 70) return "Fa La La";
+            if (pct < 88) return "Yo Ho Ho";
+            return "Sleigh Bell Overload!";
+        }
+
+        function renderContestantVu(vuObj) {
+            const vu = vuObj || {};
+            const live = Number(vu.live_pct || 0);
+            const peak = Number(vu.session_peak || 0);
+            const peaks = vu.house_peaks || { 1: 0, 2: 0, 3: 0 };
+
+            qvuNeedle.style.transform = `rotate(${pctToAngle(live)}deg)`;
+            qvuPeakMarker.style.transform = `rotate(${pctToAngle(peak)}deg)`;
+            qvuLive.innerText = `${live}%`;
+            qvuPeak.innerText = `${peak}%`;
+            qvuZone.innerText = pctToZone(Math.max(live, peak));
+            qvuTimer.innerText = (vu.seconds_left !== null && vu.seconds_left !== undefined) ? `${vu.seconds_left}s` : "--";
+            qvuBanner.innerText = vu.status || "Ready for challenge...";
+
+            let bestTeam = null;
+            let bestVal = 0;
+            [1, 2, 3].forEach(t => {
+                const val = Number(peaks[t] || peaks[String(t)] || 0);
+                document.getElementById(`qvu-hpeak-${t}`).innerText = `${val}%`;
+                const card = document.getElementById(`qvu-card-${t}`);
+                card.classList.remove("leader", "singing-now");
+                if (Number(vu.active_house) === t) card.classList.add("singing-now");
+                if (val > bestVal) { bestVal = val; bestTeam = t; }
+            });
+            if (bestTeam && bestVal > 0) {
+                document.getElementById(`qvu-card-${bestTeam}`).classList.add("leader");
+            }
+        }
 
         function playBuzzerSound(teamId) {
             const soundUrl = buzzerSounds[teamId];
@@ -488,21 +750,32 @@ CONTESTANT_PAGE = """
             introRoundLabel.innerText = `ROUND ${rNum} OF ${rTot}`;
             introRoundTitle.innerText = rName.toUpperCase();
 
-            const showIntroNow = Boolean(data.show_round_intro);
-            const showScoresNow = !showIntroNow && Boolean(data.show_scores);
+            const showVuNow = Boolean(data.show_vu);
+            const showIntroNow = !showVuNow && Boolean(data.show_round_intro);
+            const showScoresNow = !showVuNow && !showIntroNow && Boolean(data.show_scores);
 
-            if (showIntroNow) {
+            if (showVuNow) {
+                questionContainer.style.display = "none";
+                winnerBox.style.display = "none";
+                roundIntroView.style.display = "none";
+                leaderboardView.style.display = "none";
+                contestantVuView.style.display = "block";
+                renderContestantVu(data.vu);
+            } else if (showIntroNow) {
+                contestantVuView.style.display = "none";
                 questionContainer.style.display = "none";
                 winnerBox.style.display = "none";
                 leaderboardView.style.display = "none";
                 roundIntroView.style.display = "block";
             } else if (showScoresNow) {
+                contestantVuView.style.display = "none";
                 roundIntroView.style.display = "none";
                 questionContainer.style.display = "none";
                 winnerBox.style.display = "none";
                 leaderboardView.style.display = "block";
                 renderLeaderboard(data.scores, !wasShowingScores);
             } else {
+                contestantVuView.style.display = "none";
                 roundIntroView.style.display = "none";
                 leaderboardView.style.display = "none";
                 questionContainer.style.display = "block";
@@ -618,7 +891,7 @@ HTML_PAGE = """
         .green { color: #fff; background: #007E33 !important; border-color: #00C851 !important; box-shadow: 0 0 30px rgba(0,200,81,0.6); }
         
         .controls { margin-top: 15px; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
-        button.nav-btn { font-size: 2.6rem; padding: 14px 22px; cursor: pointer; background: #008CBA; color: white; border: none; border-radius: 10px; font-weight: bold; margin: 0; }
+        button.nav-btn { font-size: 2.4rem; padding: 14px 20px; cursor: pointer; background: #008CBA; color: white; border: none; border-radius: 10px; font-weight: bold; margin: 0; }
         button.nav-btn:hover { background: #007095; }
         .round-btn { background: #1f7a8c !important; }
         .round-btn:hover { background: #165b69 !important; }
@@ -632,6 +905,20 @@ HTML_PAGE = """
         .clue-btn:hover { background: #483db3 !important; }
         .scores-btn { background: #8e44ad !important; }
         .scores-btn:hover { background: #732d91 !important; }
+        .vu-toggle-btn { background: #2e7d32 !important; }
+        .vu-toggle-btn:hover { background: #256628 !important; }
+        .vu-link-btn {
+            display: inline-flex;
+            align-items: center;
+            text-decoration: none;
+            font-size: 2.0rem;
+            padding: 14px 20px;
+            background: #1b5e20;
+            color: #fff;
+            border-radius: 10px;
+            font-weight: bold;
+        }
+        .vu-link-btn:hover { background: #144718; }
     </style>
     <style>
         #touch-marker {
@@ -726,6 +1013,8 @@ HTML_PAGE = """
         <button class="nav-btn round-btn" id="round-btn" onclick="nextRound()">ROUND: GENERAL</button>
         <button class="nav-btn intro-btn" id="toggle-intro-btn" onclick="toggleRoundIntro()">SHOW INTRO</button>
         <button class="nav-btn scores-btn" id="toggle-scores-btn" onclick="toggleScores()">SHOW SCORES</button>
+        <button class="nav-btn vu-toggle-btn" id="toggle-vu-btn" onclick="toggleVu()">SHOW VU</button>
+        <a class="vu-link-btn" href="http://localhost:8000/vu" target="_blank">MIC / VU</a>
         <button class="nav-btn clue-btn" id="next-clue-btn" style="display:none;" onclick="nextClue()">NEXT CLUE</button>
         <button class="nav-btn reopen-btn" onclick="reopenBuzz()">WRONG / REOPEN</button>
         <button class="nav-btn reset-btn" onclick="resetQuiz()">RESET ROUND</button>
@@ -737,6 +1026,7 @@ HTML_PAGE = """
         const roundIndicator = document.getElementById("round-indicator");
         const roundBtn = document.getElementById("round-btn");
         const toggleIntroBtn = document.getElementById("toggle-intro-btn");
+        const toggleVuBtn = document.getElementById("toggle-vu-btn");
         const winnerBox = document.getElementById("winner-box");
         const qCounter = document.getElementById("q-counter");
         const qText = document.getElementById("q-text");
@@ -777,6 +1067,10 @@ HTML_PAGE = """
             fetch('/toggle_round_intro', { method: 'POST' });
         }
 
+        function toggleVu() {
+            fetch('/toggle_vu', { method: 'POST' });
+        }
+
         function nextRound() {
             fetch('/next_round', { method: 'POST' });
         }
@@ -807,6 +1101,7 @@ HTML_PAGE = """
 
             toggleScoresBtn.innerText = data.show_scores ? "HIDE SCORES" : "SHOW SCORES";
             toggleIntroBtn.innerText = data.show_round_intro ? "HIDE INTRO" : "SHOW INTRO";
+            toggleVuBtn.innerText = data.show_vu ? "HIDE VU" : "SHOW VU";
 
             const used = new Set(data.used_teams || []);
             for (let t = 1; t <= 3; t++) {
@@ -904,6 +1199,816 @@ HTML_PAGE = """
 </html>
 """
 
+# Christmas Sing & Clap VU Meter Host HTML
+VU_PAGE = """
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Christmas House VU Meter</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 24px;
+            text-align: center;
+            color: #fff;
+            background: radial-gradient(circle at top, #1d402f 0%, #0b1712 68%, #060c09 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        h1 {
+            font-size: 3rem;
+            margin: 0 0 6px;
+            color: #ffe066;
+            text-shadow: 0 0 24px rgba(255, 224, 102, 0.35);
+        }
+        .subtitle {
+            font-size: 1.35rem;
+            color: #c8e6d5;
+            margin-bottom: 18px;
+        }
+        .stage {
+            max-width: 1140px;
+            margin: 0 auto;
+            background: rgba(15, 27, 21, 0.92);
+            border: 4px solid #c62828;
+            border-radius: 24px;
+            padding: 24px 30px 30px;
+            box-shadow: 0 0 45px rgba(0, 0, 0, 0.75);
+        }
+        .controls-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+        button, select, a.screen-link {
+            font-size: 1.3rem;
+            font-weight: bold;
+            padding: 11px 18px;
+            border-radius: 12px;
+            border: 2px solid transparent;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+        }
+        select {
+            background: #1f352b;
+            color: #ffe066;
+            border-color: #4d7c66;
+        }
+        .btn-mic { background: #2e7d32; color: #fff; }
+        .btn-go { background: #c62828; color: #fff; }
+        .btn-reset { background: #455a64; color: #fff; }
+        .btn-award { background: #d4a017; color: #111; }
+        .btn-back { background: #008CBA; color: #fff; }
+        .screen-link { background: #1565c0; color: #fff; }
+        button:hover, a.screen-link:hover { filter: brightness(1.12); }
+
+        .active-banner {
+            font-size: 1.85rem;
+            font-weight: bold;
+            padding: 12px 18px;
+            border-radius: 14px;
+            background: #172820;
+            border: 2px solid #355e49;
+            margin-bottom: 16px;
+            color: #ffe066;
+        }
+
+        /* Semi-Circular VU Dial */
+        .dial-section {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 28px;
+            margin: 8px auto 22px;
+        }
+        .dial-box {
+            width: 660px;
+            max-width: 100%;
+            background: linear-gradient(180deg, #fffdf5 0%, #f5ebd0 100%);
+            border: 6px solid #8b6914;
+            border-radius: 22px;
+            padding: 14px 16px 10px;
+            box-shadow: inset 0 0 28px rgba(139, 105, 20, 0.25), 0 10px 28px rgba(0, 0, 0, 0.6);
+            color: #1a1a1a;
+        }
+        svg.vu-svg {
+            width: 100%;
+            height: auto;
+            display: block;
+            overflow: visible;
+        }
+        .scale-label {
+            font-family: Arial, sans-serif;
+            font-size: 14.5px;
+            font-weight: bold;
+            fill: #1b2620;
+        }
+        .scale-label.festive-mid { fill: #2e7d32; }
+        .scale-label.festive-high { fill: #d84315; }
+        .scale-label.festive-max { fill: #b71c1c; font-size: 13.5px; }
+        .vu-title-text {
+            font-family: Arial, sans-serif;
+            font-size: 20px;
+            font-weight: bold;
+            letter-spacing: 3px;
+            fill: #8b1e1e;
+        }
+        #vu-needle {
+            transform-origin: 320px 285px;
+            transform: rotate(-78deg);
+            transition: transform 0.12s ease-out;
+        }
+        #peak-marker {
+            transform-origin: 320px 285px;
+            transform: rotate(-78deg);
+            transition: transform 0.12s ease-out;
+        }
+
+        .readout-panel {
+            background: #14221b;
+            border: 2px solid #355445;
+            border-radius: 16px;
+            padding: 18px 24px;
+            text-align: left;
+            min-width: 260px;
+        }
+        .readout-label {
+            font-size: 1.2rem;
+            color: #a9cbb9;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .big-num {
+            font-size: 3.3rem;
+            font-weight: bold;
+            color: #7ef9a5;
+            margin: 4px 0 12px;
+        }
+        .readout-row {
+            font-size: 1.55rem;
+            margin: 8px 0;
+            color: #fff;
+        }
+        .zone-pill {
+            display: inline-block;
+            margin-top: 8px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: #22382d;
+            border: 2px solid #ffe066;
+            color: #ffe066;
+            font-size: 1.25rem;
+            font-weight: bold;
+        }
+
+        /* House Comparison Cards */
+        .houses-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 18px;
+            margin-top: 10px;
+        }
+        .house-card {
+            background: #17241e;
+            border: 3px solid #3c5549;
+            border-radius: 16px;
+            padding: 16px;
+        }
+        .house-card.leader {
+            border-color: #ffd700;
+            box-shadow: 0 0 24px rgba(255, 215, 0, 0.35);
+            transform: translateY(-4px);
+        }
+        .h-name { font-size: 1.75rem; font-weight: bold; margin-bottom: 6px; }
+        .h-1 .h-name { color: #ff5555; }
+        .h-2 .h-name { color: #ffbb33; }
+        .h-3 .h-name { color: #00e676; }
+        .h-peak { font-size: 2.5rem; font-weight: bold; color: #ffe066; }
+        .h-sub { font-size: 1.05rem; color: #b8cfc3; margin-top: 4px; }
+    </style>
+</head>
+<body>
+    <h1>CHRISTMAS SING &amp; CLAP VU METER</h1>
+    <div class="subtitle">Festive Volume Challenge — Jerningham vs. Stobo vs. Home</div>
+
+    <div class="stage">
+        <div class="controls-bar">
+            <button class="btn-back" onclick="backToMainScreen()">BACK TO QUIZ CONTROL</button>
+            <button class="btn-mic" id="mic-btn" onclick="toggleMic()">ENABLE MICROPHONE</button>
+            <select id="house-select">
+                <option value="1">Jerningham (Red)</option>
+                <option value="2">Stobo (Yellow)</option>
+                <option value="3">Home (Green)</option>
+            </select>
+            <select id="duration-select">
+                <option value="4">4s Burst</option>
+                <option value="5" selected>5s Sing-Off</option>
+                <option value="8">8s Anthem</option>
+            </select>
+            <button class="btn-go" onclick="startChallenge()">START HOUSE TURN</button>
+            <button class="btn-award" onclick="awardWinner()">+10 PTS TO LOUDEST HOUSE</button>
+            <button class="btn-reset" onclick="resetMeter()">RESET SCORES</button>
+            <a class="screen-link" href="/vu/contestant" target="_blank">CONTESTANT SCREEN</a>
+        </div>
+
+        <div class="active-banner" id="status-banner">Enable microphone to test festive volume levels</div>
+
+        <div class="dial-section">
+            <div class="dial-box">
+                <svg class="vu-svg" viewBox="0 0 640 340" aria-label="Christmas Semi-Circular VU Meter">
+                    <path d="M 129.1 244.5 A 195 195 0 0 1 197.4 133.4" fill="none" stroke="#607d8b" stroke-width="22" stroke-linecap="butt" />
+                    <path d="M 197.4 133.4 A 195 195 0 0 1 320.0 90.0" fill="none" stroke="#2e7d32" stroke-width="22" stroke-linecap="butt" />
+                    <path d="M 320.0 90.0 A 195 195 0 0 1 442.6 133.4" fill="none" stroke="#fbc02d" stroke-width="22" stroke-linecap="butt" />
+                    <path d="M 442.6 133.4 A 195 195 0 0 1 510.9 244.5" fill="none" stroke="#d32f2f" stroke-width="22" stroke-linecap="butt" />
+
+                    <text x="112" y="226" text-anchor="end" class="scale-label">Bah Humbug</text>
+                    <text x="178" y="114" text-anchor="end" class="scale-label festive-mid">Jingle Bells</text>
+                    <text x="320" y="62" text-anchor="middle" class="scale-label festive-mid">Fa La La</text>
+                    <text x="462" y="114" text-anchor="start" class="scale-label festive-high">Yo Ho Ho</text>
+                    <text x="512" y="226" text-anchor="start" class="scale-label festive-max">Sleigh Bell Overload!</text>
+
+                    <line x1="151.7" y1="249.8" x2="149.2" y2="250.3" stroke="#333" stroke-width="2.5" />
+                    <line x1="211.7" y1="152.3" x2="209.7" y2="150.7" stroke="#333" stroke-width="2.5" />
+                    <line x1="320.0" y1="113.0" x2="320.0" y2="110.5" stroke="#333" stroke-width="3" />
+                    <line x1="428.3" y1="152.3" x2="430.3" y2="150.7" stroke="#333" stroke-width="2.5" />
+                    <line x1="488.3" y1="249.8" x2="490.8" y2="250.3" stroke="#333" stroke-width="2.5" />
+
+                    <text x="320" y="195" text-anchor="middle" class="vu-title-text">CHRISTMAS VU</text>
+
+                    <g id="peak-marker">
+                        <line x1="320" y1="285" x2="320" y2="108" stroke="#1565c0" stroke-width="2.5" stroke-dasharray="6,4" opacity="0.7" />
+                        <polygon points="320,96 313,110 327,110" fill="#1565c0" />
+                    </g>
+
+                    <g id="vu-needle">
+                        <line x1="320" y1="295" x2="320" y2="100" stroke="#111" stroke-width="5" stroke-linecap="round" />
+                        <line x1="320" y1="295" x2="320" y2="100" stroke="#c62828" stroke-width="2" stroke-linecap="round" />
+                    </g>
+
+                    <circle cx="320" cy="285" r="18" fill="#2b2b2b" stroke="#8b6914" stroke-width="4" />
+                    <circle cx="320" cy="285" r="6" fill="#ffd54f" />
+                </svg>
+            </div>
+
+            <div class="readout-panel">
+                <div class="readout-label">Live Volume</div>
+                <div class="big-num" id="live-pct">0%</div>
+                <div class="readout-row">Peak: <strong id="session-peak">0%</strong></div>
+                <div class="readout-row">Timer: <strong id="timer-val">--</strong></div>
+                <div class="zone-pill" id="zone-label">Bah Humbug</div>
+            </div>
+        </div>
+
+        <div class="houses-grid">
+            <div class="house-card h-1" id="hcard-1">
+                <div class="h-name">Jerningham</div>
+                <div class="h-peak" id="hpeak-1">0%</div>
+                <div class="h-sub" id="hstatus-1">Waiting</div>
+            </div>
+            <div class="house-card h-2" id="hcard-2">
+                <div class="h-name">Stobo</div>
+                <div class="h-peak" id="hpeak-2">0%</div>
+                <div class="h-sub" id="hstatus-2">Waiting</div>
+            </div>
+            <div class="house-card h-3" id="hcard-3">
+                <div class="h-name">Home</div>
+                <div class="h-peak" id="hpeak-3">0%</div>
+                <div class="h-sub" id="hstatus-3">Waiting</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let audioCtx = null;
+        let analyser = null;
+        let micStream = null;
+        let rafId = null;
+
+        let micActive = false;
+        let currentLevel = 0;
+        let sessionPeak = 0;
+        let turnPeak = 0;
+        let activeHouse = null;
+        let turnTimer = null;
+        let lastSync = 0;
+        const housePeaks = { 1: 0, 2: 0, 3: 0 };
+
+        const vuNeedle = document.getElementById("vu-needle");
+        const peakMarker = document.getElementById("peak-marker");
+        const livePct = document.getElementById("live-pct");
+        const sessionPeakEl = document.getElementById("session-peak");
+        const timerVal = document.getElementById("timer-val");
+        const zoneLabel = document.getElementById("zone-label");
+        const statusBanner = document.getElementById("status-banner");
+        const micBtn = document.getElementById("mic-btn");
+
+        const houseNames = { 1: "Jerningham", 2: "Stobo", 3: "Home" };
+
+        async function backToMainScreen() {
+            try {
+                await fetch("/hide_vu", { method: "POST" });
+            } catch (e) {}
+            window.location.href = "/";
+        }
+
+        function pctToAngle(pct) {
+            const clamped = Math.max(0, Math.min(100, pct));
+            return -78 + (clamped / 100) * 156;
+        }
+
+        function pctToZone(pct) {
+            if (pct < 20) return "Bah Humbug";
+            if (pct < 45) return "Jingle Bells";
+            if (pct < 70) return "Fa La La";
+            if (pct < 88) return "Yo Ho Ho";
+            return "Sleigh Bell Overload!";
+        }
+
+        function updateDialVisuals() {
+            vuNeedle.style.transform = `rotate(${pctToAngle(currentLevel)}deg)`;
+            peakMarker.style.transform = `rotate(${pctToAngle(sessionPeak)}deg)`;
+            livePct.innerText = `${currentLevel}%`;
+            sessionPeakEl.innerText = `${sessionPeak}%`;
+            zoneLabel.innerText = pctToZone(currentLevel);
+        }
+
+        function syncVuState(force = false) {
+            const now = Date.now();
+            if (!force && now - lastSync < 110) return;
+            lastSync = now;
+            const parsedSec = parseInt(timerVal.innerText, 10);
+            fetch("/vu_update", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    status: statusBanner.innerText,
+                    active_house: activeHouse,
+                    seconds_left: turnTimer && !Number.isNaN(parsedSec) ? parsedSec : null,
+                    live_pct: currentLevel,
+                    session_peak: sessionPeak,
+                    house_peaks: housePeaks
+                })
+            }).catch(() => {});
+        }
+
+        async function toggleMic() {
+            if (micActive) {
+                if (rafId) cancelAnimationFrame(rafId);
+                if (micStream) micStream.getTracks().forEach(t => t.stop());
+                if (audioCtx) await audioCtx.close();
+                micActive = false;
+                micBtn.innerText = "ENABLE MICROPHONE";
+                statusBanner.innerText = "Microphone paused";
+                syncVuState(true);
+                return;
+            }
+
+            try {
+                micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const source = audioCtx.createMediaStreamSource(micStream);
+                analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 1024;
+                analyser.smoothingTimeConstant = 0.88;
+                source.connect(analyser);
+
+                micActive = true;
+                micBtn.innerText = "MIC ACTIVE (STOP)";
+                statusBanner.innerText = "Ready! Pick a house and tap START HOUSE TURN";
+                syncVuState(true);
+                loopMeter();
+            } catch (err) {
+                statusBanner.innerText = "Microphone access blocked or unavailable: " + err.message;
+                syncVuState(true);
+            }
+        }
+
+        function loopMeter() {
+            const dataArray = new Uint8Array(analyser.frequencyBinCount);
+            analyser.getByteTimeDomainData(dataArray);
+
+            let sumSquares = 0;
+            for (let i = 0; i < dataArray.length; i++) {
+                const norm = (dataArray[i] - 128) / 128;
+                sumSquares += norm * norm;
+            }
+            const rms = Math.sqrt(sumSquares / dataArray.length);
+            // Reduced sensitivity & damped needle response so houses have to really sing/clap to peak
+            const pct = Math.min(100, Math.round(Math.pow(rms * 1.45, 1.15) * 100));
+
+            if (pct > currentLevel) {
+                currentLevel = Math.round(currentLevel + (pct - currentLevel) * 0.25);
+                if (currentLevel === pct - 1) currentLevel = pct;
+            } else {
+                currentLevel = Math.max(0, Math.round(currentLevel - 1.8));
+            }
+            if (currentLevel > sessionPeak) sessionPeak = currentLevel;
+
+            if (activeHouse !== null && currentLevel > turnPeak) {
+                turnPeak = currentLevel;
+                housePeaks[activeHouse] = Math.max(housePeaks[activeHouse], currentLevel);
+                document.getElementById(`hpeak-${activeHouse}`).innerText = `${housePeaks[activeHouse]}%`;
+                highlightLeader();
+            }
+
+            updateDialVisuals();
+            syncVuState(false);
+            rafId = requestAnimationFrame(loopMeter);
+        }
+
+        function highlightLeader() {
+            let bestTeam = null;
+            let bestScore = 0;
+            [1, 2, 3].forEach(t => {
+                document.getElementById(`hcard-${t}`).classList.remove("leader");
+                if (housePeaks[t] > bestScore) {
+                    bestScore = housePeaks[t];
+                    bestTeam = t;
+                }
+            });
+            if (bestTeam && bestScore > 0) {
+                document.getElementById(`hcard-${bestTeam}`).classList.add("leader");
+            }
+        }
+
+        function startChallenge() {
+            if (!micActive) {
+                statusBanner.innerText = "Please enable the microphone first!";
+                syncVuState(true);
+                return;
+            }
+            if (turnTimer) clearInterval(turnTimer);
+
+            const teamId = Number(document.getElementById("house-select").value);
+            let secondsLeft = Number(document.getElementById("duration-select").value);
+
+            activeHouse = teamId;
+            turnPeak = 0;
+            sessionPeak = 0;
+            document.getElementById(`hstatus-${teamId}`).innerText = "SINGING / CLAPPING NOW!";
+            statusBanner.innerText = `${houseNames[teamId].toUpperCase()} — MAKE SOME NOISE!`;
+            timerVal.innerText = `${secondsLeft}s`;
+            syncVuState(true);
+
+            turnTimer = setInterval(() => {
+                secondsLeft -= 1;
+                if (secondsLeft <= 0) {
+                    clearInterval(turnTimer);
+                    turnTimer = null;
+                    timerVal.innerText = "DONE!";
+                    document.getElementById(`hstatus-${teamId}`).innerText = `Peak: ${housePeaks[teamId]}%`;
+                    statusBanner.innerText = `${houseNames[teamId]} finished with ${housePeaks[teamId]}%!`;
+                    activeHouse = null;
+                    const nextTeam = (teamId % 3) + 1;
+                    document.getElementById("house-select").value = String(nextTeam);
+                    syncVuState(true);
+                } else {
+                    timerVal.innerText = `${secondsLeft}s`;
+                    syncVuState(true);
+                }
+            }, 1000);
+        }
+
+        function awardWinner() {
+            let bestTeam = null;
+            let bestScore = -1;
+            [1, 2, 3].forEach(t => {
+                if (housePeaks[t] > bestScore) {
+                    bestScore = housePeaks[t];
+                    bestTeam = t;
+                }
+            });
+            if (!bestTeam || bestScore <= 0) {
+                statusBanner.innerText = "No volume recorded yet to award points.";
+                syncVuState(true);
+                return;
+            }
+            fetch(`/score?team=${bestTeam}&delta=10`, { method: "POST" });
+            statusBanner.innerText = `Awarded +10 points to ${houseNames[bestTeam]} (${bestScore}%)!`;
+            syncVuState(true);
+        }
+
+        function resetMeter() {
+            if (turnTimer) clearInterval(turnTimer);
+            turnTimer = null;
+            activeHouse = null;
+            currentLevel = 0;
+            sessionPeak = 0;
+            turnPeak = 0;
+            timerVal.innerText = "--";
+            [1, 2, 3].forEach(t => {
+                housePeaks[t] = 0;
+                document.getElementById(`hpeak-${t}`).innerText = "0%";
+                document.getElementById(`hstatus-${t}`).innerText = "Waiting";
+                document.getElementById(`hcard-${t}`).classList.remove("leader");
+            });
+            updateDialVisuals();
+            statusBanner.innerText = "Meter reset — ready for next sing-off!";
+            syncVuState(true);
+        }
+    </script>
+</body>
+</html>
+"""
+
+# Christmas Sing & Clap VU Meter Contestant Screen HTML
+VU_CONTESTANT_PAGE = """
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Christmas VU Meter - Contestant Screen</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 28px;
+            text-align: center;
+            color: #fff;
+            background: radial-gradient(circle at top, #1d402f 0%, #0b1712 68%, #060c09 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        h1 {
+            font-size: 3.4rem;
+            margin: 0 0 8px;
+            color: #ffe066;
+            text-shadow: 0 0 26px rgba(255, 224, 102, 0.4);
+        }
+        .subtitle {
+            font-size: 1.5rem;
+            color: #c8e6d5;
+            margin-bottom: 20px;
+        }
+        .stage {
+            max-width: 1220px;
+            margin: 0 auto;
+            background: rgba(15, 27, 21, 0.92);
+            border: 5px solid #c62828;
+            border-radius: 26px;
+            padding: 28px 36px 34px;
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.8);
+        }
+        .active-banner {
+            font-size: 2.2rem;
+            font-weight: bold;
+            padding: 14px 22px;
+            border-radius: 16px;
+            background: #172820;
+            border: 3px solid #3c6b53;
+            margin-bottom: 22px;
+            color: #ffe066;
+        }
+        .dial-section {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 32px;
+            margin: 10px auto 26px;
+        }
+        .dial-box {
+            width: 680px;
+            max-width: 100%;
+            background: linear-gradient(180deg, #fffdf5 0%, #f5ebd0 100%);
+            border: 6px solid #8b6914;
+            border-radius: 22px;
+            padding: 14px 16px 10px;
+            box-shadow: inset 0 0 28px rgba(139, 105, 20, 0.25), 0 10px 28px rgba(0, 0, 0, 0.6);
+        }
+        svg.vu-svg {
+            width: 100%;
+            height: auto;
+            display: block;
+            overflow: visible;
+        }
+        .scale-label {
+            font-family: Arial, sans-serif;
+            font-size: 14.5px;
+            font-weight: bold;
+            fill: #1b2620;
+        }
+        .scale-label.festive-mid { fill: #2e7d32; }
+        .scale-label.festive-high { fill: #d84315; }
+        .scale-label.festive-max { fill: #b71c1c; font-size: 13.5px; }
+        .vu-title-text {
+            font-family: Arial, sans-serif;
+            font-size: 20px;
+            font-weight: bold;
+            letter-spacing: 3px;
+            fill: #8b1e1e;
+        }
+        #c-vu-needle, #c-peak-marker {
+            transform-origin: 320px 285px;
+            transform: rotate(-78deg);
+            transition: transform 0.12s ease-out;
+        }
+        .readout-panel {
+            background: #14221b;
+            border: 3px solid #355445;
+            border-radius: 18px;
+            padding: 22px 28px;
+            text-align: left;
+            min-width: 280px;
+        }
+        .readout-label {
+            font-size: 1.25rem;
+            color: #a9cbb9;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .big-num {
+            font-size: 3.8rem;
+            font-weight: bold;
+            color: #7ef9a5;
+            margin: 4px 0 14px;
+        }
+        .readout-row {
+            font-size: 1.7rem;
+            margin: 10px 0;
+            color: #fff;
+        }
+        .zone-pill {
+            display: inline-block;
+            margin-top: 10px;
+            padding: 8px 16px;
+            border-radius: 999px;
+            background: #22382d;
+            border: 2px solid #ffe066;
+            color: #ffe066;
+            font-size: 1.35rem;
+            font-weight: bold;
+        }
+        .houses-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            margin-top: 12px;
+        }
+        .house-card {
+            background: #17241e;
+            border: 4px solid #3c5549;
+            border-radius: 18px;
+            padding: 20px;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .house-card.leader {
+            border-color: #ffd700;
+            box-shadow: 0 0 28px rgba(255, 215, 0, 0.4);
+            transform: translateY(-4px);
+        }
+        .house-card.singing-now {
+            border-color: #ff5252;
+            box-shadow: 0 0 28px rgba(255, 82, 82, 0.45);
+        }
+        .h-name { font-size: 2rem; font-weight: bold; margin-bottom: 8px; }
+        .h-1 .h-name { color: #ff5555; }
+        .h-2 .h-name { color: #ffbb33; }
+        .h-3 .h-name { color: #00e676; }
+        .h-peak { font-size: 3rem; font-weight: bold; color: #ffe066; }
+    </style>
+</head>
+<body>
+    <h1>CHRISTMAS SING &amp; CLAP CHALLENGE</h1>
+    <div class="subtitle">Jerningham vs. Stobo vs. Home</div>
+
+    <div class="stage">
+        <div class="active-banner" id="c-status-banner">Waiting for challenge...</div>
+
+        <div class="dial-section">
+            <div class="dial-box">
+                <svg class="vu-svg" viewBox="0 0 640 340" aria-label="Contestant Christmas VU Meter">
+                    <path d="M 129.1 244.5 A 195 195 0 0 1 197.4 133.4" fill="none" stroke="#607d8b" stroke-width="22" />
+                    <path d="M 197.4 133.4 A 195 195 0 0 1 320.0 90.0" fill="none" stroke="#2e7d32" stroke-width="22" />
+                    <path d="M 320.0 90.0 A 195 195 0 0 1 442.6 133.4" fill="none" stroke="#fbc02d" stroke-width="22" />
+                    <path d="M 442.6 133.4 A 195 195 0 0 1 510.9 244.5" fill="none" stroke="#d32f2f" stroke-width="22" />
+
+                    <text x="112" y="226" text-anchor="end" class="scale-label">Bah Humbug</text>
+                    <text x="178" y="114" text-anchor="end" class="scale-label festive-mid">Jingle Bells</text>
+                    <text x="320" y="62" text-anchor="middle" class="scale-label festive-mid">Fa La La</text>
+                    <text x="462" y="114" text-anchor="start" class="scale-label festive-high">Yo Ho Ho</text>
+                    <text x="512" y="226" text-anchor="start" class="scale-label festive-max">Sleigh Bell Overload!</text>
+
+                    <line x1="151.7" y1="249.8" x2="149.2" y2="250.3" stroke="#333" stroke-width="2.5" />
+                    <line x1="211.7" y1="152.3" x2="209.7" y2="150.7" stroke="#333" stroke-width="2.5" />
+                    <line x1="320.0" y1="113.0" x2="320.0" y2="110.5" stroke="#333" stroke-width="3" />
+                    <line x1="428.3" y1="152.3" x2="430.3" y2="150.7" stroke="#333" stroke-width="2.5" />
+                    <line x1="488.3" y1="249.8" x2="490.8" y2="250.3" stroke="#333" stroke-width="2.5" />
+
+                    <text x="320" y="195" text-anchor="middle" class="vu-title-text">CHRISTMAS VU</text>
+
+                    <g id="c-peak-marker">
+                        <line x1="320" y1="285" x2="320" y2="108" stroke="#1565c0" stroke-width="2.5" stroke-dasharray="6,4" opacity="0.7" />
+                        <polygon points="320,96 313,110 327,110" fill="#1565c0" />
+                    </g>
+                    <g id="c-vu-needle">
+                        <line x1="320" y1="295" x2="320" y2="100" stroke="#111" stroke-width="5" stroke-linecap="round" />
+                        <line x1="320" y1="295" x2="320" y2="100" stroke="#c62828" stroke-width="2" stroke-linecap="round" />
+                    </g>
+                    <circle cx="320" cy="285" r="18" fill="#2b2b2b" stroke="#8b6914" stroke-width="4" />
+                    <circle cx="320" cy="285" r="6" fill="#ffd54f" />
+                </svg>
+            </div>
+
+            <div class="readout-panel">
+                <div class="readout-label">Live Volume</div>
+                <div class="big-num" id="c-live-pct">0%</div>
+                <div class="readout-row">Peak: <strong id="c-session-peak">0%</strong></div>
+                <div class="readout-row">Timer: <strong id="c-timer-val">--</strong></div>
+                <div class="zone-pill" id="c-zone-label">Bah Humbug</div>
+            </div>
+        </div>
+
+        <div class="houses-grid">
+            <div class="house-card h-1" id="c-hcard-1">
+                <div class="h-name">Jerningham</div>
+                <div class="h-peak" id="c-hpeak-1">0%</div>
+            </div>
+            <div class="house-card h-2" id="c-hcard-2">
+                <div class="h-name">Stobo</div>
+                <div class="h-peak" id="c-hpeak-2">0%</div>
+            </div>
+            <div class="house-card h-3" id="c-hcard-3">
+                <div class="h-name">Home</div>
+                <div class="h-peak" id="c-hpeak-3">0%</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const ws = new WebSocket("ws://" + location.host + "/ws");
+        const needle = document.getElementById("c-vu-needle");
+        const peakMarker = document.getElementById("c-peak-marker");
+        const livePctEl = document.getElementById("c-live-pct");
+        const peakEl = document.getElementById("c-session-peak");
+        const timerEl = document.getElementById("c-timer-val");
+        const zoneEl = document.getElementById("c-zone-label");
+        const bannerEl = document.getElementById("c-status-banner");
+
+        function pctToAngle(pct) {
+            const clamped = Math.max(0, Math.min(100, pct));
+            return -78 + (clamped / 100) * 156;
+        }
+
+        function pctToZone(pct) {
+            if (pct < 20) return "Bah Humbug";
+            if (pct < 45) return "Jingle Bells";
+            if (pct < 70) return "Fa La La";
+            if (pct < 88) return "Yo Ho Ho";
+            return "Sleigh Bell Overload!";
+        }
+
+        ws.onmessage = function(event) {
+            const data = JSON.parse(event.data);
+            const vu = data.vu || {};
+            const live = Number(vu.live_pct || 0);
+            const peak = Number(vu.session_peak || 0);
+            const peaks = vu.house_peaks || { 1: 0, 2: 0, 3: 0 };
+
+            needle.style.transform = `rotate(${pctToAngle(live)}deg)`;
+            peakMarker.style.transform = `rotate(${pctToAngle(peak)}deg)`;
+            livePctEl.innerText = `${live}%`;
+            peakEl.innerText = `${peak}%`;
+            zoneEl.innerText = pctToZone(Math.max(live, peak));
+            timerEl.innerText = (vu.seconds_left !== null && vu.seconds_left !== undefined) ? `${vu.seconds_left}s` : "--";
+            bannerEl.innerText = vu.status || "Ready for challenge...";
+
+            let bestTeam = null;
+            let bestVal = 0;
+            [1, 2, 3].forEach(t => {
+                const val = Number(peaks[t] || peaks[String(t)] || 0);
+                document.getElementById(`c-hpeak-${t}`).innerText = `${val}%`;
+                const card = document.getElementById(`c-hcard-${t}`);
+                card.classList.remove("leader", "singing-now");
+                if (Number(vu.active_house) === t) card.classList.add("singing-now");
+                if (val > bestVal) { bestVal = val; bestTeam = t; }
+            });
+            if (bestTeam && bestVal > 0) {
+                document.getElementById(`c-hcard-${bestTeam}`).classList.add("leader");
+            }
+        };
+    </script>
+</body>
+</html>
+"""
+
+
+@app.get("/vu/contestant")
+async def vu_contestant_view():
+    return HTMLResponse(VU_CONTESTANT_PAGE)
+
+
+@app.get("/vu")
+async def vu_meter_view():
+    return HTMLResponse(VU_PAGE)
+
 
 @app.get("/contestant")
 async def contestant_view():
@@ -934,6 +2039,22 @@ async def broadcast_state():
             await client.send_json(state)
         except Exception:
             clients.remove(client)
+
+
+@app.post("/vu_update")
+async def vu_update(payload: dict):
+    global vu_state
+    for k in ("status", "active_house", "seconds_left", "duration", "live_pct", "session_peak"):
+        if k in payload:
+            vu_state[k] = payload[k]
+    if "house_peaks" in payload and isinstance(payload["house_peaks"], dict):
+        for tid in (1, 2, 3):
+            if str(tid) in payload["house_peaks"]:
+                vu_state["house_peaks"][tid] = payload["house_peaks"][str(tid)]
+            elif tid in payload["house_peaks"]:
+                vu_state["house_peaks"][tid] = payload["house_peaks"][tid]
+    await broadcast_state()
+    return {"status": "ok"}
 
 
 @app.post("/reset")
@@ -1003,22 +2124,43 @@ async def update_score(team: int, delta: int):
 
 @app.post("/toggle_scores")
 async def toggle_scores():
-    global show_scores, show_round_intro
+    global show_scores, show_round_intro, show_vu
     show_scores = not show_scores
     if show_scores:
         show_round_intro = False
+        show_vu = False
     await broadcast_state()
     return {"status": "toggled", "show_scores": show_scores}
 
 
 @app.post("/toggle_round_intro")
 async def toggle_round_intro():
-    global show_round_intro, show_scores
+    global show_round_intro, show_scores, show_vu
     show_round_intro = not show_round_intro
     if show_round_intro:
         show_scores = False
+        show_vu = False
     await broadcast_state()
     return {"status": "toggled", "show_round_intro": show_round_intro}
+
+
+@app.post("/toggle_vu")
+async def toggle_vu():
+    global show_vu, show_scores, show_round_intro
+    show_vu = not show_vu
+    if show_vu:
+        show_scores = False
+        show_round_intro = False
+    await broadcast_state()
+    return {"status": "toggled", "show_vu": show_vu}
+
+
+@app.post("/hide_vu")
+async def hide_vu():
+    global show_vu
+    show_vu = False
+    await broadcast_state()
+    return {"status": "hidden", "show_vu": show_vu}
 
 
 async def udp_server():
