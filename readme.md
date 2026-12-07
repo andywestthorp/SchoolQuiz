@@ -1,34 +1,33 @@
 # School House Quiz Buzzer System
 
-Ethernet-connected game-show buzzer and quiz display system built for a Raspberry Pi server and three WT32-ETH01 ESP32 buzzer boxes (**Jerningham**, **Stobo**, and **Home**).
+Ethernet-connected game-show buzzer and quiz display system built for a Raspberry Pi server and three PoE-powered **WT32-ETH01** ESP32 buzzer stations (**Jerningham**, **Stobo**, and **Home**).
+
+---
 
 ## Features
-- **Sub-millisecond UDP Buzz Detection (`port 5005`):** First-buzz lockout with one-buzz-per-team tracking and `WRONG / REOPEN` support.
+- **Sub-Millisecond UDP Buzz Detection (`port 5005`):** First-buzz lockout with one-buzz-per-team tracking and `WRONG / REOPEN` support.
 - **Hardware Button LED Sync:** Lights all active buzzers (`LED:1`) at the start of a question, keeps the buzzing team's LED solid on while turning the others off (`LED:0`), and updates remaining eligible teams on reopen.
 - **Dual Web Displays:**
-  - **Quizmaster Control Panel (`/`):** Touch-friendly controls, live score adjustment, automatic answer display, round switcher, and 3-clue progression.
-  - **Contestant Display (`/contestant`):** Spoiler-free question view, round intro screen, team buzzer audio cues, and an animated 1st/2nd/3rd house-head leaderboard.
+  - **Quizmaster Control Panel (`/`):** Touch-friendly controls, live score adjustment, automatic answer display, round switcher, and 3-clue mystery progression.
+  - **Contestant Display (`/contestant`):** Spoiler-free question view, round intro screen, per-team buzzer audio cues, and an animated 1st/2nd/3rd house-head leaderboard.
+- **Single-Cable PoE Buzzer Boxes:** Powered over Ethernet via inline 48V-to-5V PoE splitters—no extra wall plugs at the team tables.
 - **OTA Firmware Updates:** WT32-ETH01 buzzers support `ArduinoOTA` over Ethernet (`192.168.10.101`–`103`).
 
-## 3D Printing
-Download the STL files from the CAD folder, print three in different colours of filament. I used Red, Green and Yellow as these are the house colours.
+---
 
-## Arduino
-Set up your Arduino system for ESP32
-Download the firmware from here and upload to each ESP32 board - changing the team number!
+## Repository Structure
 
-## Quick Setup (Raspberry Pi)
-1. Install dependencies:
-   ```bash
-   python3 -m venv .venv
-   source .venv/bin/activate
-   pip install -r requirements.txt
-
-
-2. Add your house audio clips (jerningham.mp3, stobo.mp3, home.mp3) to static/audio/ and house portraits (jerningham.jpg, stobo.jpg, home.jpg) to static/images/.
-
-3. Copy questions.example.json to questions.json and edit your rounds and questions.
-
-4. Run manually or install quiz.service under /etc/systemd/system/:
-   ```bash
-  uvicorn server:app --host 0.0.0.0 --port 8000
+```text
+house-quiz-buzzer/
+├── README.md
+├── BOM.md                      # Full Bill of Materials
+├── requirements.txt            # Python dependencies
+├── server.py                   # FastAPI WebSocket + UDP quiz server
+├── questions.example.json      # Sample rounds, clues, and media schema
+├── quiz.service                # systemd unit file for auto-start on boot
+├── cad/                        # 3D-printable buzzer enclosure STL files
+├── firmware/
+│   └── wt32_eth01_buzzer/      # ESP32 Arduino sketch for WT32-ETH01
+└── static/
+    ├── audio/                  # Per-team buzzer MP3s (jerningham.mp3, stobo.mp3, home.mp3)
+    └── images/                 # House-head portraits (jerningham.jpg, stobo.jpg, home.jpg)
