@@ -2,7 +2,7 @@
 
 Ethernet-connected game-show buzzer and quiz display system built for a Raspberry Pi server and three PoE-powered **WT32-ETH01** ESP32 buzzer stations (**Jerningham**, **Stobo**, and **Home**).
 
-![3D-printed yellow, green, and red buzzer stations in front of the Quizmaster Control Panel](buzzers.jpg)
+![3D-printed yellow, green, and red buzzer stations in front of the Quizmaster Control Panel](buzzers.jpeg)
 
 ---
 
