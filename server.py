@@ -12,7 +12,12 @@ app = FastAPI()
 # Mount static files directory so images and audio can be served
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
-UDP_IP = "192.168.10.10"
+# Select ip address:
+# Pi Version
+# UDP_IP = "192.168.10.10"
+# Development on Chromebook
+UDP_IP = os.getenv("QUIZ_UDP_IP", "0.0.0.0")
+
 UDP_PORT = 5005
 
 BUZZER_IPS = {
@@ -2157,8 +2162,10 @@ async def toggle_vu():
 
 @app.post("/hide_vu")
 async def hide_vu():
-    global show_vu
+    global show_vu, show_scores, show_round_intro
     show_vu = False
+    show_scores = False
+    show_round_intro = True
     await broadcast_state()
     return {"status": "hidden", "show_vu": show_vu}
 
