@@ -60,7 +60,23 @@ vu_state = {
     "session_peak": 0,
     "house_peaks": {1: 0, 2: 0, 3: 0},
 }
+
+# Countdown buzzer state
+timer_remaining: int | None = None
+timer_running: bool = False
+timer_expired: bool = False
+timer_task: asyncio.Task | None = None
+
 clients = set()
+
+
+def get_question_timer_default(q: dict | None) -> int | None:
+    if not q:
+        return None
+    raw = q.get("timer")
+    if isinstance(raw, (int, float)) and raw > 0:
+        return int(raw)
+    return None
 
 
 def get_question_round(q: dict | None) -> str:
@@ -117,6 +133,61 @@ def set_leds_for_active_buzz(buzzing_team: int):
             send_led_command(tid, "LED:0")
 
 
+def stop_timer_task():
+    global timer_running, timer_task
+    timer_running = False
+    if timer_task and not timer_task.done():
+        timer_task.cancel()
+    timer_task = None
+
+
+def prepare_timer_for_current_question(auto_start: bool = False):
+    global timer_remaining, timer_running, timer_expired
+    stop_timer_task()
+    q = questions[current_question_index] if questions else None
+    default_sec = get_question_timer_default(q)
+    timer_remaining = default_sec
+    timer_expired = False
+    timer_running = False
+    if auto_start and default_sec is not None:
+        start_countdown_task(default_sec)
+
+
+async def _countdown_loop(seconds: int):
+    global timer_remaining, timer_running, timer_expired, locked_out
+    timer_remaining = max(0, int(seconds))
+    timer_expired = False
+    timer_running = True
+    await broadcast_state()
+
+    try:
+        while timer_running and timer_remaining is not None and timer_remaining > 0:
+            await asyncio.sleep(1)
+            if not timer_running:
+                break
+            timer_remaining = max(0, timer_remaining - 1)
+            await broadcast_state()
+
+        if timer_running and timer_remaining == 0:
+            timer_running = False
+            timer_expired = True
+            locked_out = True
+            set_all_leds("LED:0")
+            await broadcast_state()
+    except asyncio.CancelledError:
+        pass
+
+
+def start_countdown_task(seconds: int | None = None):
+    global timer_remaining, timer_task
+    stop_timer_task()
+    if seconds is not None and seconds > 0:
+        timer_remaining = int(seconds)
+    elif timer_remaining is None or timer_remaining <= 0:
+        timer_remaining = 15
+    timer_task = asyncio.create_task(_countdown_loop(timer_remaining))
+
+
 def get_state():
     q = questions[current_question_index] if questions else None
     active_clue = None
@@ -139,6 +210,9 @@ def get_state():
         "show_round_intro": show_round_intro,
         "show_vu": show_vu,
         "vu": vu_state,
+        "timer_remaining": timer_remaining,
+        "timer_running": timer_running,
+        "timer_expired": timer_expired,
         "round": current_round,
         "round_number": round_number,
         "total_rounds": len(ordered_rounds),
@@ -154,16 +228,16 @@ def get_state():
 
 
 async def jump_to_question_index(target_index: int):
-    global current_question_index, current_clue_index, locked_out, winner, used_teams, show_round_intro, show_vu
+    global current_question_index, current_clue_index, locked_out, winner, used_teams, show_vu
     if not questions:
         return
     current_question_index = max(0, min(len(questions) - 1, target_index))
     current_clue_index = 0
     locked_out = False
     winner = None
-    show_round_intro = False
     show_vu = False
     used_teams.clear()
+    prepare_timer_for_current_question(auto_start=True)
     set_all_leds("LED:1")
     await broadcast_state()
 
@@ -186,8 +260,31 @@ CONTESTANT_PAGE = """
             border: 3px solid #3c5a8a;
             border-radius: 999px;
             padding: 8px 28px;
-            margin-bottom: 16px;
+            margin-bottom: 14px;
             letter-spacing: 1px;
+        }
+        #countdown-display {
+            display: none;
+            margin: 8px auto 18px;
+            padding: 10px 30px;
+            border-radius: 16px;
+            background: #1a2436;
+            border: 4px solid #00d2ff;
+            color: #7ef9a5;
+            font-size: 2.8rem;
+            font-weight: bold;
+            letter-spacing: 2px;
+            max-width: 540px;
+        }
+        #countdown-display.urgent {
+            border-color: #ff9800;
+            color: #ffe066;
+            background: #33220a;
+        }
+        #countdown-display.expired {
+            border-color: #ff4444;
+            color: #fff;
+            background: #b71c1c;
         }
 
         /* Embedded Christmas VU View on Contestant Display */
@@ -494,25 +591,27 @@ CONTESTANT_PAGE = """
             50% { transform: translateY(-8px) scale(1.04); }
         }
 
-        #question-container { background: #1a1a1a; border: 6px solid #444; border-radius: 20px; padding: 36px 40px; width: 90%; max-width: 1200px; margin: 20px auto; box-shadow: 0 0 40px rgba(0,0,0,0.8); }
-        #q-text { font-size: 3.5rem; margin-bottom: 25px; line-height: 1.2; }
+        #question-container { background: #1a1a1a; border: 6px solid #444; border-radius: 20px; padding: 32px 40px; width: 90%; max-width: 1200px; margin: 16px auto; box-shadow: 0 0 40px rgba(0,0,0,0.8); }
+        #q-text { font-size: 3.3rem; margin-bottom: 22px; line-height: 1.2; }
         #clue-box { font-size: 2.8rem; color: #ffe066; background: #222633; border: 3px solid #4d6fa3; border-radius: 14px; padding: 20px 28px; margin: 20px auto; width: 85%; display: none; }
         .options { font-size: 2.5rem; color: #ddd; margin: 15px 0; text-align: left; display: inline-block; width: 80%; background: #262626; padding: 15px 25px; border-radius: 12px; }
         
-        #image-box { margin-bottom: 25px; }
-        #q-image { max-height: 400px; border-radius: 15px; border: 3px solid #666; }
-        #audio-box { margin-bottom: 25px; }
+        #image-box { margin-bottom: 22px; }
+        #q-image { max-height: 430px; max-width: 90%; border-radius: 16px; border: 4px solid #777; }
+        #audio-box { margin-bottom: 22px; }
         audio { width: 50%; height: 50px; }
 
-        #winner-box { font-size: 4.5rem; font-weight: bold; padding: 40px; border-radius: 25px; margin: 24px auto; width: 90%; max-width: 1200px; background: #1a1a1a; border: 8px solid #444; transition: all 0.2s ease-in-out; }
+        #winner-box { font-size: 4.2rem; font-weight: bold; padding: 34px; border-radius: 25px; margin: 20px auto; width: 90%; max-width: 1200px; background: #1a1a1a; border: 8px solid #444; transition: all 0.2s ease-in-out; }
         .red { color: #fff; background: #cc0000 !important; border-color: #ff4444 !important; box-shadow: 0 0 60px rgba(255,68,68,0.8); }
         .yellow { color: #111; background: #ffbb33 !important; border-color: #ff8800 !important; box-shadow: 0 0 60px rgba(255,187,51,0.8); }
         .green { color: #fff; background: #007E33 !important; border-color: #00C851 !important; box-shadow: 0 0 60px rgba(0,200,81,0.8); }
+        .times-up { color: #fff; background: #9e1b1b !important; border-color: #ff5252 !important; }
     </style>
 </head>
 <body>
     <h1>CHRISTMAS HOUSE QUIZ</h1>
     <div id="round-banner">ROUND 1: GENERAL KNOWLEDGE</div>
+    <div id="countdown-display">BUZZER CLOCK: 15s</div>
 
     <!-- Embedded Christmas VU Meter View -->
     <div id="contestant-vu-view">
@@ -611,6 +710,7 @@ CONTESTANT_PAGE = """
     <script>
         const ws = new WebSocket("ws://" + location.host + "/ws");
         const roundBanner = document.getElementById("round-banner");
+        const countdownDisplay = document.getElementById("countdown-display");
         const contestantVuView = document.getElementById("contestant-vu-view");
         const qvuBanner = document.getElementById("qvu-banner");
         const qvuNeedle = document.getElementById("qvu-needle");
@@ -762,6 +862,7 @@ CONTESTANT_PAGE = """
             if (showVuNow) {
                 questionContainer.style.display = "none";
                 winnerBox.style.display = "none";
+                countdownDisplay.style.display = "none";
                 roundIntroView.style.display = "none";
                 leaderboardView.style.display = "none";
                 contestantVuView.style.display = "block";
@@ -770,6 +871,7 @@ CONTESTANT_PAGE = """
                 contestantVuView.style.display = "none";
                 questionContainer.style.display = "none";
                 winnerBox.style.display = "none";
+                countdownDisplay.style.display = "none";
                 leaderboardView.style.display = "none";
                 roundIntroView.style.display = "block";
             } else if (showScoresNow) {
@@ -777,6 +879,7 @@ CONTESTANT_PAGE = """
                 roundIntroView.style.display = "none";
                 questionContainer.style.display = "none";
                 winnerBox.style.display = "none";
+                countdownDisplay.style.display = "none";
                 leaderboardView.style.display = "block";
                 renderLeaderboard(data.scores, !wasShowingScores);
             } else {
@@ -785,6 +888,22 @@ CONTESTANT_PAGE = """
                 leaderboardView.style.display = "none";
                 questionContainer.style.display = "block";
                 winnerBox.style.display = "block";
+
+                if (data.timer_remaining !== null && data.timer_remaining !== undefined) {
+                    countdownDisplay.style.display = "inline-block";
+                    countdownDisplay.className = "";
+                    if (data.timer_expired || data.timer_remaining === 0) {
+                        countdownDisplay.innerText = "TIME'S UP!";
+                        countdownDisplay.classList.add("expired");
+                    } else if (data.timer_remaining <= 5) {
+                        countdownDisplay.innerText = `BUZZER CLOCK: ${data.timer_remaining}s`;
+                        countdownDisplay.classList.add("urgent");
+                    } else {
+                        countdownDisplay.innerText = `BUZZER CLOCK: ${data.timer_remaining}s`;
+                    }
+                } else {
+                    countdownDisplay.style.display = "none";
+                }
             }
             wasShowingScores = showScoresNow;
             
@@ -837,6 +956,9 @@ CONTESTANT_PAGE = """
             } else if (data.winner === 3) {
                 winnerBox.innerText = "HOME TEAM BUZZED FIRST!";
                 winnerBox.classList.add("green");
+            } else if (data.timer_expired) {
+                winnerBox.innerText = "TIME'S UP — BUZZERS LOCKED!";
+                winnerBox.classList.add("times-up");
             } else {
                 winnerBox.innerText = "READY FOR BUZZ...";
             }
@@ -866,6 +988,22 @@ HTML_PAGE = """
             padding: 6px 20px;
             margin: 6px 0 10px;
         }
+        #qm-timer-badge {
+            display: inline-block;
+            font-size: 1.9rem;
+            font-weight: bold;
+            color: #7ef9a5;
+            background: #162820;
+            border: 2px solid #3c765a;
+            border-radius: 10px;
+            padding: 6px 20px;
+            margin: 6px 0 10px 12px;
+        }
+        #qm-timer-badge.expired {
+            color: #fff;
+            background: #9e1b1b;
+            border-color: #ff5252;
+        }
         
         #scoreboard { display: flex; justify-content: center; gap: 20px; margin: 15px auto; width: 90%; }
         .score-card { background: #222; border: 3px solid #444; border-radius: 12px; padding: 15px; flex: 1; font-size: 3rem; font-weight: bold; transition: opacity 0.2s ease; }
@@ -886,7 +1024,7 @@ HTML_PAGE = """
         .options { font-size: 2.5rem; color: #aaa; margin: 8px 0; text-align: left; display: inline-block; }
         
         #image-box { margin-bottom: 15px; }
-        #q-image { max-height: 250px; border-radius: 10px; border: 2px solid #555; }
+        #q-image { max-height: 260px; border-radius: 10px; border: 2px solid #555; }
         #audio-box { margin-bottom: 15px; }
         audio { width: 60%; }
 
@@ -894,14 +1032,17 @@ HTML_PAGE = """
         .red { color: #fff; background: #cc0000 !important; border-color: #ff4444 !important; box-shadow: 0 0 30px rgba(255,68,68,0.6); }
         .yellow { color: #111; background: #ffbb33 !important; border-color: #ff8800 !important; box-shadow: 0 0 30px rgba(255,187,51,0.6); }
         .green { color: #fff; background: #007E33 !important; border-color: #00C851 !important; box-shadow: 0 0 30px rgba(0,200,81,0.6); }
+        .times-up { color: #fff; background: #9e1b1b !important; border-color: #ff5252 !important; }
         
         .controls { margin-top: 15px; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
-        button.nav-btn { font-size: 2.4rem; padding: 14px 20px; cursor: pointer; background: #008CBA; color: white; border: none; border-radius: 10px; font-weight: bold; margin: 0; }
+        button.nav-btn { font-size: 2.2rem; padding: 12px 18px; cursor: pointer; background: #008CBA; color: white; border: none; border-radius: 10px; font-weight: bold; margin: 0; }
         button.nav-btn:hover { background: #007095; }
         .round-btn { background: #1f7a8c !important; }
         .round-btn:hover { background: #165b69 !important; }
         .intro-btn { background: #0288d1 !important; }
         .intro-btn:hover { background: #026aa7 !important; }
+        .timer-btn { background: #00796b !important; }
+        .timer-btn:hover { background: #005b4f !important; }
         .reset-btn { background: #d9534f !important; }
         .reset-btn:hover { background: #c9302c !important; }
         .reopen-btn { background: #e68a00 !important; color: #111 !important; }
@@ -916,8 +1057,8 @@ HTML_PAGE = """
             display: inline-flex;
             align-items: center;
             text-decoration: none;
-            font-size: 2.0rem;
-            padding: 14px 20px;
+            font-size: 1.9rem;
+            padding: 12px 18px;
             background: #1b5e20;
             color: #fff;
             border-radius: 10px;
@@ -961,7 +1102,10 @@ HTML_PAGE = """
 </head>
 <body>
     <h1>Quizmaster Control Panel</h1>
-    <div id="round-indicator">Round 1/1: General Knowledge</div>
+    <div>
+        <div id="round-indicator">Round 1/1: General Knowledge</div>
+        <div id="qm-timer-badge" style="display:none;">Clock: --</div>
+    </div>
 
     <div id="scoreboard">
         <div id="card-1" class="score-card score-red">
@@ -1017,9 +1161,10 @@ HTML_PAGE = """
         <button class="nav-btn" onclick="changeQuestion(-1)">PREV</button>
         <button class="nav-btn round-btn" id="round-btn" onclick="nextRound()">ROUND: GENERAL</button>
         <button class="nav-btn intro-btn" id="toggle-intro-btn" onclick="toggleRoundIntro()">SHOW INTRO</button>
+        <button class="nav-btn timer-btn" id="timer-btn" onclick="toggleTimer(15)">START 15S CLOCK</button>
         <button class="nav-btn scores-btn" id="toggle-scores-btn" onclick="toggleScores()">SHOW SCORES</button>
         <button class="nav-btn vu-toggle-btn" id="toggle-vu-btn" onclick="toggleVu()">SHOW VU</button>
-        <a class="vu-link-btn" href="http://localhost:8000/vu" target="_blank">MIC / VU</a>
+        <a class="vu-link-btn" href="/vu" target="_blank">MIC / VU</a>
         <button class="nav-btn clue-btn" id="next-clue-btn" style="display:none;" onclick="nextClue()">NEXT CLUE</button>
         <button class="nav-btn reopen-btn" onclick="reopenBuzz()">WRONG / REOPEN</button>
         <button class="nav-btn reset-btn" onclick="resetQuiz()">RESET ROUND</button>
@@ -1029,6 +1174,8 @@ HTML_PAGE = """
     <script>
         const ws = new WebSocket("ws://" + location.host + "/ws");
         const roundIndicator = document.getElementById("round-indicator");
+        const qmTimerBadge = document.getElementById("qm-timer-badge");
+        const timerBtn = document.getElementById("timer-btn");
         const roundBtn = document.getElementById("round-btn");
         const toggleIntroBtn = document.getElementById("toggle-intro-btn");
         const toggleVuBtn = document.getElementById("toggle-vu-btn");
@@ -1076,6 +1223,10 @@ HTML_PAGE = """
             fetch('/toggle_vu', { method: 'POST' });
         }
 
+        function toggleTimer(defaultSecs) {
+            fetch(`/toggle_timer?seconds=${defaultSecs}`, { method: 'POST' });
+        }
+
         function nextRound() {
             fetch('/next_round', { method: 'POST' });
         }
@@ -1097,6 +1248,26 @@ HTML_PAGE = """
             const rTot = data.total_rounds || 1;
             roundIndicator.innerText = `Round ${rNum}/${rTot}: ${rName}`;
             roundBtn.innerText = `ROUND: ${rName.toUpperCase()}`;
+
+            if (data.timer_remaining !== null && data.timer_remaining !== undefined) {
+                qmTimerBadge.style.display = "inline-block";
+                qmTimerBadge.className = data.timer_expired ? "expired" : "";
+                qmTimerBadge.innerText = data.timer_expired
+                    ? "Clock: TIME'S UP"
+                    : `Clock: ${data.timer_remaining}s${data.timer_running ? "" : " (PAUSED)"}`;
+            } else {
+                qmTimerBadge.style.display = "none";
+            }
+
+            if (data.timer_running) {
+                timerBtn.innerText = "PAUSE CLOCK";
+            } else if (data.timer_expired) {
+                timerBtn.innerText = "RESTART 15S";
+            } else if (data.timer_remaining !== null && data.timer_remaining !== undefined) {
+                timerBtn.innerText = "RESUME CLOCK";
+            } else {
+                timerBtn.innerText = "START 15S CLOCK";
+            }
             
             if (data.scores) {
                 document.getElementById("score-1").innerText = data.scores[1];
@@ -1175,6 +1346,9 @@ HTML_PAGE = """
             } else if (data.winner === 3) {
                 winnerBox.innerText = "HOME BUZZED FIRST!";
                 winnerBox.classList.add("green");
+            } else if (data.timer_expired) {
+                winnerBox.innerText = "TIME'S UP — BUZZERS LOCKED!";
+                winnerBox.classList.add("times-up");
             } else {
                 winnerBox.innerText = "READY FOR BUZZ...";
             }
@@ -1605,7 +1779,6 @@ VU_PAGE = """
                 sumSquares += norm * norm;
             }
             const rms = Math.sqrt(sumSquares / dataArray.length);
-            // Reduced sensitivity & damped needle response so houses have to really sing/clap to peak
             const pct = Math.min(100, Math.round(Math.pow(rms * 1.45, 1.15) * 100));
 
             if (pct > currentLevel) {
@@ -2062,6 +2235,24 @@ async def vu_update(payload: dict):
     return {"status": "ok"}
 
 
+@app.post("/toggle_timer")
+async def toggle_timer(seconds: int = 15):
+    global timer_running, timer_remaining, timer_expired, locked_out
+    if timer_running:
+        stop_timer_task()
+        await broadcast_state()
+        return {"status": "paused", "timer_remaining": timer_remaining}
+
+    if timer_expired or timer_remaining is None or timer_remaining <= 0:
+        locked_out = False
+        timer_expired = False
+        sync_leds_for_open_buzzers()
+        start_countdown_task(seconds)
+    else:
+        start_countdown_task(timer_remaining)
+    return {"status": "running", "timer_remaining": timer_remaining}
+
+
 @app.post("/reset")
 async def reset_round():
     global locked_out, winner, used_teams, current_clue_index
@@ -2069,6 +2260,7 @@ async def reset_round():
     winner = None
     used_teams.clear()
     current_clue_index = 0
+    prepare_timer_for_current_question(auto_start=True)
     set_all_leds("LED:1")
     await broadcast_state()
     return {"status": "reset"}
@@ -2082,7 +2274,10 @@ async def reopen_buzz():
     locked_out = False
     winner = None
     sync_leds_for_open_buzzers()
-    await broadcast_state()
+    if not timer_expired and timer_remaining is not None and timer_remaining > 0:
+        start_countdown_task(timer_remaining)
+    else:
+        await broadcast_state()
     return {"status": "reopened", "used_teams": sorted(list(used_teams))}
 
 
@@ -2167,7 +2362,7 @@ async def hide_vu():
     show_scores = False
     show_round_intro = True
     await broadcast_state()
-    return {"status": "hidden", "show_vu": show_vu}
+    return {"status": "hidden", "show_vu": show_vu, "show_round_intro": show_round_intro}
 
 
 async def udp_server():
@@ -2189,6 +2384,7 @@ async def udp_server():
                     team_id = int(team_char)
 
                     if not locked_out and team_id not in used_teams:
+                        stop_timer_task()
                         used_teams.add(team_id)
                         locked_out = True
                         winner = team_id
@@ -2202,4 +2398,5 @@ async def udp_server():
 @app.on_event("startup")
 async def startup_event():
     set_all_leds("LED:1")
+    prepare_timer_for_current_question(auto_start=True)
     asyncio.create_task(udp_server())
